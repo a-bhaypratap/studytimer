@@ -27,6 +27,11 @@ input[type=range]{width:100%;accent-color:#e8a85c}#yturl{width:100%;padding:10px
 #yt{position:fixed;right:12px;bottom:12px;z-index:4}#yt iframe{width:240px;height:200px;border:0;border-radius:12px}
 #msg{min-height:20px;color:#e8a85c}
 @media(max-width:500px){#clock{font-size:48px}main{padding:18px}}
+#picker{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;cursor:default;background:#0c201a;border-radius:50%}
+.cols{display:flex;gap:8px}.col{display:flex;flex-direction:column;align-items:center;gap:6px}
+.col button{border:0;background:none;padding:2px 12px}
+.col input{width:58px;height:54px;text-align:center;font:24px 'JetBrains Mono',monospace;color:inherit;background:#0006;border:1px solid #ffffff33;border-radius:14px}
+.col input:focus{border-color:#e8a85c;outline:0}#set{background:#e8a85c;color:#17231c}
 </style></head><body>
 <div id="bg"></div><canvas id="rain"></canvas>
 <header><div><h1>Canopy</h1><small>Rainy jungle study</small></div>
@@ -35,7 +40,7 @@ input[type=range]{width:100%;accent-color:#e8a85c}#yturl{width:100%;padding:10px
 <main><input id="goal" placeholder="Click to set your study goal...">
 <div class="ring" id="ring" title="Click to edit" tabindex="0">
 <svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="94" stroke="#ffffff18"/><circle id="arc" cx="100" cy="100" r="94" stroke="#dfae68" pathLength="100" stroke-dasharray="100"/></svg>
-<div class="time"><span id="clock"></span><small>Click to edit</small></div></div>
+<div class="time"><span id="clock"></span><small>Click to edit</small></div><form id="picker" hidden><div class="cols" id="cols"></div><div class="row"><button id="set">Set Timer</button><button type="button" id="cancel">Cancel</button></div></form></div>
 <div class="row"><button id="reset">↺ Reset</button><button id="start"></button><button data-add="1">+1m</button><button data-add="5">+5m</button></div>
 <p id="msg" role="status"></p><hr style="border-color:#ffffff14">
 <p><small>Presets</small> <button id="save">+ Save current</button></p><div class="row" id="presets"></div></main>
@@ -72,12 +77,21 @@ function tick(){
  draw();store();
 }
 setInterval(tick,250);addEventListener('pagehide',()=>{tick();store()});
-function setTime(sec,focus=true){S.dur=S.left=sec;S.focus=focus;S.run=false;$('msg').textContent='';draw();store()}
+function setTime(sec,focus=true){$('picker').hidden=true;S.dur=S.left=sec;S.focus=focus;S.run=false;$('msg').textContent='';draw();store()}
 $('start').onclick=()=>{if(S.run)tick();S.run=!S.run;last=Date.now();ac();if(S.run&&!on)play();draw();store()};
 $('reset').onclick=()=>setTime(S.dur,S.focus);
 document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{const a=b.dataset.add*60;S.left+=a;S.dur+=a;draw();store()});
-$('ring').onclick=()=>{const m=parseFloat(prompt('How many minutes?',Math.round(S.dur/60)));if(m>0&&m<=600)setTime(Math.round(m*60))};
-$('ring').onkeydown=e=>{if(e.key==='Enter')$('ring').click()};
+const units=[['HR',23],['MIN',59],['SEC',59]];
+$('cols').innerHTML=units.map(([n,max],i)=>`<div class="col"><button type="button" data-i="${i}" data-step="1" aria-label="More ${n}">▲</button><input id="u${i}" inputmode="numeric" maxlength="2" aria-label="${n}"><button type="button" data-i="${i}" data-step="-1" aria-label="Less ${n}">▼</button><small>${n}</small></div>`).join('');
+const val=i=>Math.min(units[i][1],Math.max(0,parseInt($('u'+i).value)||0));
+const close=()=>$('picker').hidden=true;
+$('ring').onclick=e=>{if($('picker').contains(e.target)||!$('picker').hidden)return;
+ const t=Math.round(S.dur);[t/3600|0,t%3600/60|0,t%60].forEach((v,i)=>$('u'+i).value=v);$('picker').hidden=false;$('u1').select()};
+$('ring').onkeydown=e=>{if(e.key==='Escape')close();else if(e.key==='Enter'&&e.target===$('ring')){e.preventDefault();$('ring').click()}};
+$('cols').onclick=e=>{e.stopPropagation();const d=e.target.dataset;if(!d.step)return;const n=units[d.i][1]+1;$('u'+d.i).value=(val(d.i)+ +d.step+n)%n};
+$('cancel').onclick=e=>{e.stopPropagation();close()};
+$('set').onclick=e=>e.stopPropagation();
+$('picker').onsubmit=e=>{e.preventDefault();const t=val(0)*3600+val(1)*60+val(2);if(t){setTime(t);close()}};
 function presets(){
  $('presets').innerHTML='';
  [['Pomodoro',25],['Short Break',5],['Long Break',15],['Deep Work',50],['10m',10],['2h',120],...S.custom].forEach(([n,m])=>{
