@@ -38,10 +38,27 @@ input[type=range]{width:100%;accent-color:#e8a85c}#yturl{width:100%;padding:10px
 #go,#done{background:#e8a85c;color:#17231c;font-weight:700}#done{font-size:19px;padding:16px 26px}
 #ytt{position:fixed;right:12px;bottom:220px;z-index:4}#yt:empty+#ytt{display:none}
 #yt.min{left:-9999px;right:auto}#yt.min+#ytt{bottom:12px}
+:root{--h:158;--a:34;--s:34%;--accent:hsl(var(--a) 80% 69%);--line:hsl(var(--h) 40% 85% / .14);--glass:hsl(var(--h) var(--s) 10% / .72);--deep:hsl(var(--h) var(--s) 9%)}
+body{color:hsl(var(--h) 30% 94%);-webkit-font-smoothing:antialiased}
+body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 50% 40%,transparent 35%,hsl(var(--h) 40% 5% / .55))}
+h1{font-size:28px;letter-spacing:.02em}small{color:hsl(var(--h) 25% 78%);letter-spacing:.06em}
+main,.panel,.box{background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(22px) saturate(1.3);-webkit-backdrop-filter:blur(22px) saturate(1.3);box-shadow:0 30px 80px #0006,inset 0 1px #ffffff14}
+main{padding:38px 30px;border-radius:36px}
+button,.chip{background:hsl(var(--h) var(--s) 16% / .6);border-color:var(--line);letter-spacing:.02em;transition:transform .2s,background .2s,border-color .2s,box-shadow .2s}
+button:hover,.chip:hover{transform:translateY(-1px);border-color:var(--accent);box-shadow:0 8px 20px #0004}
+button.on{color:var(--accent);border-color:var(--accent);background:hsl(var(--a) 50% 50% / .14)}
+#goal{border-color:var(--line)}:focus-visible,.col input:focus{outline-color:var(--accent);border-color:var(--accent)}
+#arc{stroke:var(--accent);stroke-width:4;stroke-linecap:round;filter:drop-shadow(0 0 5px var(--accent));transition:stroke-dashoffset .3s linear}circle{stroke-width:4}
+#clock{font-size:72px;font-weight:300;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+#start,#set,#go,#done{background:linear-gradient(135deg,hsl(var(--a) 90% 78%),hsl(var(--a) 72% 60%));color:var(--deep);border:0;box-shadow:0 10px 30px hsl(var(--a) 80% 55% / .3)}
+#start{min-width:200px}#msg{color:var(--accent)}input[type=range],input[type=color]{accent-color:var(--accent)}
+#picker{background:var(--deep)}.over{background:hsl(var(--h) 40% 5% / .82)}hr{opacity:.5}
+@media(max-width:500px){#clock{font-size:50px}main{padding:22px 16px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <div id="bg"></div><canvas id="rain"></canvas>
 <header><div><h1>Canopy</h1><small>Rainy jungle study</small></div>
-<div class="tools"><button id="count" data-panel="wk" title="Weekly history"></button><button id="mute">🔇 Sound off</button><button data-panel="atm">🌧 Atmosphere</button><button data-panel="bgp">🖼 Background</button><button id="full">⛶ Fullscreen</button></div></header>
+<div class="tools"><button id="count" data-panel="wk" title="Weekly history"></button><button id="mute">Sound off</button><button data-panel="atm">Atmosphere</button><button data-panel="bgp">Background</button><button data-panel="th">Theme</button><button id="full">Fullscreen</button></div></header>
 
 <main><input id="goal" placeholder="Click to set your study goal...">
 <div class="ring" id="ring" title="Click to edit" tabindex="0">
@@ -64,6 +81,7 @@ input[type=range]{width:100%;accent-color:#e8a85c}#yturl{width:100%;padding:10px
 <input type="number" id="brk" min="0" max="180" required aria-label="Break minutes"> min<p class="row"><button id="go">Start studying</button><button type="button" id="nope">Cancel</button></p></form></div>
 <div class="over" id="al" hidden><div class="box"><h2 id="alt"></h2><button id="done"></button></div></div>
 <section class="panel" id="wk" hidden><h2>Last 7 days</h2><div id="week"></div></section>
+<section class="panel" id="th" hidden><h2>Theme</h2><div class="grid" id="themes"></div><label>Pick your own colour <input type="color" id="pick" value="#8a6fd1"></label></section>
 <div id="yt"></div><button id="ytt"></button>
 
 <script>
@@ -115,7 +133,7 @@ $('save').onclick=()=>{const m=Math.round(S.dur/60*10)/10,n=prompt('Name this pr
 $('goal').value=S.goal;$('goal').oninput=e=>{S.goal=e.target.value;store()};
 $('tab').checked=S.tab;$('tab').onchange=e=>{S.tab=e.target.checked;draw();store()};
 $('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();
-document.querySelectorAll('[data-panel]').forEach(b=>b.onclick=()=>['atm','bgp','wk'].forEach(p=>$(p).hidden=p===b.dataset.panel?!$(p).hidden:true));
+document.querySelectorAll('[data-panel]').forEach(b=>b.onclick=()=>['atm','bgp','wk','th'].forEach(p=>$(p).hidden=p===b.dataset.panel?!$(p).hidden:true));
 
 /* saved uploads */
 const db=new Promise((ok,no)=>{const r=indexedDB.open('canopy',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onsuccess=()=>ok(r.result);r.onerror=no});
@@ -163,8 +181,8 @@ const FX={
   $('yt').firstChild.onload=()=>setTimeout(ytVol,800)}
 };
 const ytVol=()=>$('yt').firstChild?.contentWindow.postMessage(JSON.stringify({event:'command',func:'setVolume',args:[S.vol]}),'*');
-function stop(){on=false;nodes.forEach(n=>n.stop());timers.forEach(clearInterval);nodes=[];timers=[];audio.pause();$('yt').innerHTML='';$('mute').textContent='🔇 Sound off'}
-function play(){stop();ac();$('msg').textContent='';on=true;$('mute').textContent='🔊 Sound on';FX[S.sound]()}
+function stop(){on=false;nodes.forEach(n=>n.stop());timers.forEach(clearInterval);nodes=[];timers=[];audio.pause();$('yt').innerHTML='';$('mute').textContent='Sound off'}
+function play(){stop();ac();$('msg').textContent='';on=true;$('mute').textContent='Sound on';FX[S.sound]()}
 $('mute').onclick=()=>on?stop():play();
 function bell(){ac();const g=ctx.createGain();g.connect(ctx.destination);[660,990,1320].forEach((f,i)=>setTimeout(()=>blip(f,1.8,.3,g),i*350))}
 $('bell').onclick=bell;
@@ -193,13 +211,35 @@ const BG={Jungle:art('#0a1c17','#12372c','#07140f',"<path fill='#1b4a3a' d='M0 0
  'Moonlit night':art('#101735','#252e58','#0a0e24',orb('#e8e6d0',90)),'Sunset':art('#b4586a','#6b3558','#2a1830',orb('#ffc56e',220)),
  'Ocean':art('#5b93ad','#1e5f78','#0e3448',orb('#f4ecc8',100)),'Misty peaks':art('#8fa6a8','#547075','#263c40',"<path fill='#718c90' d='M0 320L220 100L380 270L540 130L800 330z'/>"),
  'Desert dusk':art('#c98a5a','#93563d','#4a2b27',orb('#f7d9a0',130))};
-async function setBg(){const f=S.bg==='My image'&&await get('image');$('bg').style.backgroundImage=f?`url(${URL.createObjectURL(f)})`:BG[S.bg]||BG.Jungle}
+const THEMES={Jungle:[158,34],'Moonlit night':[230,228],Sunset:[325,28],Ocean:[201,188],'Misty peaks':[190,155],'Desert dusk':[14,34],Lavender:[262,270],Rose:[345,350]};
+const paint=(h,a,sat=34)=>{const r=document.documentElement.style;r.setProperty('--h',h);r.setProperty('--a',a);r.setProperty('--s',sat+'%')};
+function tone(src){
+ const c=document.createElement('canvas').getContext('2d');c.canvas.width=c.canvas.height=24;
+ if(typeof src==='string'){c.fillStyle=src;c.fillRect(0,0,24,24)}else c.drawImage(src,0,0,24,24);
+ const d=c.getImageData(0,0,24,24).data,m=[0,0,0];
+ for(let i=0;i<d.length;i+=4)for(let k=0;k<3;k++)m[k]+=d[i+k]/576;
+ const[r,g,b]=m,max=Math.max(...m),n=max-Math.min(...m);
+ let h=!n?220:max===r?(g-b)/n:max===g?(b-r)/n+2:(r-g)/n+4;if(n)h=(h*60+360)%360;
+ paint(h|0,h|0,n<15?10:34);
+}
+async function theme(file){
+ const t=S.theme||'Auto';
+ if(t==='Custom')return tone(S.color);
+ if(t==='Auto'&&S.bg==='My image'&&file)return tone(await createImageBitmap(file));
+ paint(...(THEMES[t==='Auto'?S.bg:t]||THEMES.Jungle));
+}
+async function setBg(){const f=S.bg==='My image'&&await get('image');theme(f);$('bg').style.backgroundImage=f?`url(${URL.createObjectURL(f)})`:BG[S.bg]||BG.Jungle}
 const bgList=()=>choices('bgs',[...Object.keys(BG),'My image'],'bg',setBg);
 $('bfile').onchange=async e=>{const f=e.target.files[0];if(f){await put('image',f);S.bg='My image';store();bgList();setBg()}};
 
 if(interrupted)$('msg').textContent='Your progress was saved. Press Start to continue.';
 else if(S.left<S.dur)$('msg').textContent='Picked up where you left off.';
 bgList();setBg();presets();
+
+const themeList=()=>choices('themes',['Auto',...Object.keys(THEMES)],'theme',setBg);
+S.theme=S.theme||'Auto';themeList();
+if(S.color)$('pick').value=S.color;
+$('pick').oninput=e=>{S.color=e.target.value;S.theme='Custom';store();themeList();tone(S.color)};
 
 function week(){
  let total=0,time=0,rows='';
