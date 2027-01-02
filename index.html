@@ -41,7 +41,7 @@ input[type=range]{width:100%;accent-color:#e8a85c}#yturl{width:100%;padding:10px
 </style></head><body>
 <div id="bg"></div><canvas id="rain"></canvas>
 <header><div><h1>Canopy</h1><small>Rainy jungle study</small></div>
-<div class="tools"><button id="count"></button><button id="mute">🔇 Sound off</button><button data-panel="atm">🌧 Atmosphere</button><button data-panel="bgp">🖼 Background</button><button id="full">⛶ Fullscreen</button></div></header>
+<div class="tools"><button id="count" data-panel="wk" title="Weekly history"></button><button id="mute">🔇 Sound off</button><button data-panel="atm">🌧 Atmosphere</button><button data-panel="bgp">🖼 Background</button><button id="full">⛶ Fullscreen</button></div></header>
 
 <main><input id="goal" placeholder="Click to set your study goal...">
 <div class="ring" id="ring" title="Click to edit" tabindex="0">
@@ -63,6 +63,7 @@ input[type=range]{width:100%;accent-color:#e8a85c}#yturl{width:100%;padding:10px
 <div class="over" id="ask" hidden><form class="box" id="askf"><h2>How long should your break be?</h2><p>After this study session (0 = no break)</p>
 <input type="number" id="brk" min="0" max="180" required aria-label="Break minutes"> min<p class="row"><button id="go">Start studying</button><button type="button" id="nope">Cancel</button></p></form></div>
 <div class="over" id="al" hidden><div class="box"><h2 id="alt"></h2><button id="done"></button></div></div>
+<section class="panel" id="wk" hidden><h2>Last 7 days</h2><div id="week"></div></section>
 <div id="yt"></div><button id="ytt"></button>
 
 <script>
@@ -71,18 +72,20 @@ const def={dur:1500,left:1500,run:false,focus:true,sessions:0,goal:'',level:'Ste
 let S={...def};try{S={...def,...JSON.parse(localStorage.canopy||'{}')}}catch(e){}
 const interrupted=S.run;S.run=false;
 let last=Date.now(),on=false;
+const day=(ago=0)=>{const d=new Date();d.setDate(d.getDate()-ago);return d.toLocaleDateString('en-CA')};
+if(!S.days)S.days=S.sessions?{[day(1)]:S.sessions}:{};
 const store=()=>{try{localStorage.canopy=JSON.stringify(S)}catch(e){$('msg').textContent='This browser is blocking saving.'}};
 const fmt=s=>{s=Math.ceil(s);const h=s/3600|0,m=s%3600/60|0,p=n=>String(n).padStart(2,'0');return(h?h+':':'')+p(m)+':'+p(s%60)};
 function draw(){
  $('clock').textContent=fmt(S.left);$('arc').style.strokeDashoffset=100*(1-S.left/S.dur);
- $('start').textContent=S.run?'❚❚ Pause':'▶ Start';$('count').textContent='★ '+S.sessions+' sessions';
+ $('start').textContent=S.run?'❚❚ Pause':'▶ Start';$('count').textContent='★ '+(S.days[day()]||0)+' today';
  document.title=S.alarm?'⏰ Time over!':S.tab&&S.run?fmt(S.left)+' · Canopy':'Canopy: rainy jungle study';
 }
 function tick(){
  if(!S.run)return;const now=Date.now(),d=(now-last)/1000;last=now;
  if(d>90){S.run=false;$('msg').textContent='Paused while your device was asleep. Press Start to continue.'}
  else S.left=Math.max(0,S.left-d);
- if(S.run&&S.left===0){S.run=false;if(S.focus){S.sessions++;S.study=S.dur}S.alarm=S.focus?'study':'break';S.wasOn=on;stop();ring()}
+ if(S.run&&S.left===0){S.run=false;if(S.focus){S.days[day()]=(S.days[day()]||0)+1;S.study=S.dur}S.alarm=S.focus?'study':'break';S.wasOn=on;stop();ring()}
  draw();store();
 }
 new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),250)']))).onmessage=tick;addEventListener('pagehide',()=>{tick();store()});
@@ -110,7 +113,7 @@ $('save').onclick=()=>{const m=Math.round(S.dur/60*10)/10,n=prompt('Name this pr
 $('goal').value=S.goal;$('goal').oninput=e=>{S.goal=e.target.value;store()};
 $('tab').checked=S.tab;$('tab').onchange=e=>{S.tab=e.target.checked;draw();store()};
 $('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();
-document.querySelectorAll('[data-panel]').forEach(b=>b.onclick=()=>['atm','bgp'].forEach(p=>$(p).hidden=p===b.dataset.panel?!$(p).hidden:true));
+document.querySelectorAll('[data-panel]').forEach(b=>b.onclick=()=>['atm','bgp','wk'].forEach(p=>$(p).hidden=p===b.dataset.panel?!$(p).hidden:true));
 
 /* saved uploads */
 const db=new Promise((ok,no)=>{const r=indexedDB.open('canopy',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onsuccess=()=>ok(r.result);r.onerror=no});
@@ -195,6 +198,15 @@ $('bfile').onchange=async e=>{const f=e.target.files[0];if(f){await put('image',
 if(interrupted)$('msg').textContent='Your progress was saved. Press Start to continue.';
 else if(S.left<S.dur)$('msg').textContent='Picked up where you left off.';
 bgList();setBg();presets();
+
+function week(){
+ let total=0,rows='';
+ for(let i=0;i<7;i++){const n=S.days[day(i)]||0,d=new Date();d.setDate(d.getDate()-i);total+=n;
+  rows+=`<p style="display:flex;justify-content:space-between"><span>${i?d.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}):'Today'}</span><b>${n}</b></p>`}
+ $('week').innerHTML=rows+`<hr><p>Total: <b>${total}</b> sessions</p>`;
+}
+$('count').addEventListener('click',week);
+setInterval(()=>{draw();if(!$('wk').hidden)week()},30000);store();
 
 const ytView=()=>{$('yt').classList.toggle('min',!!S.hideYt);$('ytt').textContent=S.hideYt?'Show video':'Hide video'};
 $('ytt').onclick=()=>{S.hideYt=!S.hideYt;ytView();store()};ytView();
