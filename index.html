@@ -48,7 +48,8 @@ button,.chip{background:hsl(var(--h) var(--s) 16% / .6);border-color:var(--line)
 button:hover,.chip:hover{transform:translateY(-1px);border-color:var(--accent);box-shadow:0 8px 20px #0004}
 button.on{color:var(--accent);border-color:var(--accent);background:hsl(var(--a) 50% 50% / .14)}
 #goal{border-color:var(--line)}:focus-visible,.col input:focus{outline-color:var(--accent);border-color:var(--accent)}
-#arc{stroke:var(--accent);stroke-width:4;stroke-linecap:round;filter:drop-shadow(0 0 5px var(--accent));transition:stroke-dashoffset .3s linear}circle{stroke-width:4}
+#arc{stroke:var(--accent);stroke-width:4;stroke-linecap:round;transition:stroke-dashoffset .3s linear}circle{stroke-width:4}
+.ring svg{overflow:visible;filter:drop-shadow(0 0 7px var(--accent))}
 #clock{font-size:72px;font-weight:300;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 #start,#set,#go,#done{background:linear-gradient(135deg,hsl(var(--a) 90% 78%),hsl(var(--a) 72% 60%));color:var(--deep);border:0;box-shadow:0 10px 30px hsl(var(--a) 80% 55% / .3)}
 #start{min-width:200px}#msg{color:var(--accent)}input[type=range],input[type=color]{accent-color:var(--accent)}
