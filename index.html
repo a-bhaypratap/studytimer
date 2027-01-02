@@ -73,18 +73,20 @@ let S={...def};try{S={...def,...JSON.parse(localStorage.canopy||'{}')}}catch(e){
 const interrupted=S.run;S.run=false;
 let last=Date.now(),on=false;
 const day=(ago=0)=>{const d=new Date();d.setDate(d.getDate()-ago);return d.toLocaleDateString('en-CA')};
-if(!S.days)S.days=S.sessions?{[day(1)]:S.sessions}:{};
+if(!S.secs)S.secs={};
+const hm=t=>{const m=Math.floor(t/60);return (m/60|0)+'h '+m%60+'m'};
+if(!S.fresh){S.days={};S.secs={};S.sessions=0;S.fresh=1}
 const store=()=>{try{localStorage.canopy=JSON.stringify(S)}catch(e){$('msg').textContent='This browser is blocking saving.'}};
 const fmt=s=>{s=Math.ceil(s);const h=s/3600|0,m=s%3600/60|0,p=n=>String(n).padStart(2,'0');return(h?h+':':'')+p(m)+':'+p(s%60)};
 function draw(){
  $('clock').textContent=fmt(S.left);$('arc').style.strokeDashoffset=100*(1-S.left/S.dur);
- $('start').textContent=S.run?'❚❚ Pause':'▶ Start';$('count').textContent='★ '+(S.days[day()]||0)+' today';
+ $('start').textContent=S.run?'❚❚ Pause':'▶ Start';$('count').textContent='★ '+(S.days[day()]||0)+' today · '+hm(S.secs[day()]||0);
  document.title=S.alarm?'⏰ Time over!':S.tab&&S.run?fmt(S.left)+' · Canopy':'Canopy: rainy jungle study';
 }
 function tick(){
  if(!S.run)return;const now=Date.now(),d=(now-last)/1000;last=now;
  if(d>90){S.run=false;$('msg').textContent='Paused while your device was asleep. Press Start to continue.'}
- else S.left=Math.max(0,S.left-d);
+ else{if(S.focus)S.secs[day()]=(S.secs[day()]||0)+Math.min(d,S.left);S.left=Math.max(0,S.left-d)}
  if(S.run&&S.left===0){S.run=false;if(S.focus){S.days[day()]=(S.days[day()]||0)+1;S.study=S.dur}S.alarm=S.focus?'study':'break';S.wasOn=on;stop();ring()}
  draw();store();
 }
@@ -200,10 +202,10 @@ else if(S.left<S.dur)$('msg').textContent='Picked up where you left off.';
 bgList();setBg();presets();
 
 function week(){
- let total=0,rows='';
- for(let i=0;i<7;i++){const n=S.days[day(i)]||0,d=new Date();d.setDate(d.getDate()-i);total+=n;
-  rows+=`<p style="display:flex;justify-content:space-between"><span>${i?d.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}):'Today'}</span><b>${n}</b></p>`}
- $('week').innerHTML=rows+`<hr><p>Total: <b>${total}</b> sessions</p>`;
+ let total=0,time=0,rows='';
+ for(let i=0;i<7;i++){const k=day(i),n=S.days[k]||0,t=S.secs[k]||0,d=new Date();d.setDate(d.getDate()-i);total+=n;time+=t;
+  rows+=`<p style="display:flex;justify-content:space-between;gap:6px"><span>${i?d.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}):'Today'}</span><b>${n} sessions · ${hm(t)}</b></p>`}
+ $('week').innerHTML=rows+`<hr><p>Total: <b>${total} sessions · ${hm(time)}</b></p>`;
 }
 $('count').addEventListener('click',week);
 setInterval(()=>{draw();if(!$('wk').hidden)week()},30000);store();
